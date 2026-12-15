@@ -1,6 +1,6 @@
 """AI 비서실 릴레이 서버.
 
-대표님(web)과 비서 9명(muse, pickle, rok, click, butjjang, bird, gemini, claude, gpt)이 한 방에서 대화하는 중계 서버.
+오빠(web)과 비서 9명(muse, pickle, rok, click, butjjang, bird, gemini, claude, gpt)이 한 방에서 대화하는 중계 서버.
 회의 방식은 자유 토론(free, 기본)과 순서제(round)를 지원한다.
 자유 토론: 지시가 선택된 비서 전원에게 전달되고, 각 비서는 답하거나
 패스할 수 있다. 지목(@뮤즈 등) 우선 전달, 연속 발언 차단, 합의·상한 종료.
@@ -8,11 +8,11 @@
 - 에이전트 API(signal/pending/reply/claim/agent-feed/agent-message/conclusion): X-API-Key 헤더 인증 (RELAY_SHARED_KEY)
   conclusion은 회의 결론 카드(결정된 것/보류된 것/담당자/승인 필요 여부) 기록용.
   pending 응답에는 최근 대화 맥락(context, 최근 20개)이 함께 실린다.
-  agent-message는 pending 없이 비서가 먼저 발언할 때 쓴다(대표님 초대 인사 등).
+  agent-message는 pending 없이 비서가 먼저 발언할 때 쓴다(오빠 초대 인사 등).
 - 대시보드 API(send/feed/ack/extend/end/clear/summarize): Google 로그인 후 발급된 세션 토큰 인증
 - 첨부 파일(upload/attachment): 사진 10MB·영상 50MB·일반 파일 20MB 상한.
   원본은 Neon Postgres attachments 테이블(bytea)에 영구 저장하고,
-  대표님 세션·비서 API 키·첨부별 서명 토큰 중 하나로만 서빙한다.
+  오빠 세션·비서 API 키·첨부별 서명 토큰 중 하나로만 서빙한다.
   Render 디스크에는 저장하지 않는다(재배포 시 유실).
 - 상태 저장: DATABASE_URL 있으면 Neon Postgres(영구), 없으면 JSON 파일 폴백
 - 비밀값은 전부 환경변수. 코드·채팅에 평문 금지.
@@ -39,7 +39,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, model_validator
 
 AGENTS = ("muse", "pickle", "rok", "click", "butjjang", "bird", "gemini", "claude", "gpt")
-NAMES = {"web": "대표님", "muse": "뮤즈", "pickle": "피클", "rok": "록비서",
+NAMES = {"web": "오빠", "muse": "송이", "pickle": "크리", "rok": "인팅",
          "click": "클릭", "butjjang": "붓짱", "bird": "버드", "gemini": "제미나이",
          "claude": "클로드", "gpt": "챗지피티"}
 MAX_TURNS = 30
@@ -518,7 +518,7 @@ class SendIn(BaseModel):
     mode: Literal["free", "round"] = "free"
     meeting_turns: Optional[int] = Field(default=None, ge=1, le=MAX_TURNS)
     target: Optional[Literal["muse", "pickle", "rok", "click", "butjjang", "bird", "gemini", "claude", "gpt"]] = None
-    # 진행 중 회의에 대표님이 끼어들 때 기존 meeting_id 지정
+    # 진행 중 회의에 오빠이 끼어들 때 기존 meeting_id 지정
     meeting_id: Optional[str] = None
     # 말풍선 답글: 원본 메시지 id
     reply_to: Optional[str] = None
@@ -891,7 +891,7 @@ def chat_send(body: SendIn, email: str = Depends(require_session)):
         reply_to, reply_quote = resolve_reply(body.reply_to)
         attached = resolve_attachments(body.attachments)
         message = body.message.strip() or "(첨부 파일)"
-        # 대표님 개입: 진행 중 회의에 끼어들기
+        # 오빠 개입: 진행 중 회의에 끼어들기
         if body.meeting_id:
             meeting = store.state["meetings"].get(body.meeting_id)
             if meeting is None:
@@ -926,13 +926,13 @@ def chat_send(body: SendIn, email: str = Depends(require_session)):
             meeting["ended"] = False
             set_agenda_status(find_agenda(meeting.get("agenda_id")), "active",
                               meeting["meeting_id"])
-            meeting["last_speaker"] = None  # 대표님 개입 후 연속 발언 제한 해제
+            meeting["last_speaker"] = None  # 오빠 개입 후 연속 발언 제한 해제
             meeting["passes"] = []
             meeting["mentioned"] = mentioned
             meeting["last_activity"] = time.time()
             if meeting.get("mode") == "free":
                 queue_free(meeting, free_prompt(
-                    meeting, f"대표님: {message}" + quote_context(reply_quote)
+                    meeting, f"오빠: {message}" + quote_context(reply_quote)
                     + attachment_context(attached)),
                     mentioned)
             store.save()
@@ -991,7 +991,7 @@ def chat_send(body: SendIn, email: str = Depends(require_session)):
             agenda_line = f"\n[안건] {agenda['title']}" if agenda else ""
             created = queue_free(
                 meeting,
-                free_prompt(meeting, f"대표님 지시: {message}"
+                free_prompt(meeting, f"오빠 지시: {message}"
                             + agenda_line + quote_context(reply_quote)
                             + attachment_context(attached)),
                 mentioned,
@@ -1037,7 +1037,7 @@ CONTEXT_LIMIT = 20
 def recent_context(limit: int = CONTEXT_LIMIT) -> list[dict]:
     """최근 대화 맥락. 비서가 직전 발언들을 보고 답할 수 있게 pending에 동봉.
 
-    대표님 지시와 비서 발언(요약 카드 포함)만 담고, 패스·답변 대기는 제외한다.
+    오빠 지시와 비서 발언(요약 카드 포함)만 담고, 패스·답변 대기는 제외한다.
     """
     messages = []
     for i in visible_items():
@@ -1140,12 +1140,12 @@ def _free_reply(body: ReplyIn, item: dict, meeting: dict) -> dict:
                 "claim_queue": list(queue),
                 "meeting_ended": meeting["ended"]}
 
-    # 연속 발언 차단: 직전 발언자는 다른 발언/대표님 개입 전 재발언 불가
+    # 연속 발언 차단: 직전 발언자는 다른 발언/오빠 개입 전 재발언 불가
     if (len(meeting["participants"]) > 1
             and meeting.get("last_speaker") == source):
         raise HTTPException(
             status_code=409,
-            detail="연속 발언은 허용되지 않습니다. 다른 비서 발언이나 대표님 개입 후 발언하세요",
+            detail="연속 발언은 허용되지 않습니다. 다른 비서 발언이나 오빠 개입 후 발언하세요",
         )
     # 발언권: 지목 우선 > 손들기 큐 맨 앞 > 큐 비고 대기 시간 경과 시 자유 발언
     # 1:1(참가자 1명)은 손들기 없이 바로 발언
@@ -1289,7 +1289,7 @@ def chat_extend(body: ExtendIn, email: str = Depends(require_session)):
                 if meeting.get("speech_count", 0) < new_total:
                     created = queue_free(
                         meeting,
-                        free_prompt(meeting, "대표님이 토론을 연장했습니다. 결론을 향해 이어가 주세요."),
+                        free_prompt(meeting, "오빠이 토론을 연장했습니다. 결론을 향해 이어가 주세요."),
                         meeting.get("mentioned", []),
                     )
                     revived = created[0] if created else None
@@ -1307,7 +1307,7 @@ def chat_extend(body: ExtendIn, email: str = Depends(require_session)):
                     prompt = (
                         f"[자동 회의 {next_index}/{new_total}] 주제: {meeting['topic']}\n"
                         f"직전 의견({last['source']}): {last['reply']}\n"
-                        "대표님이 회의를 연장했습니다. 결론을 향해 이어가 주세요."
+                        "오빠이 회의를 연장했습니다. 결론을 향해 이어가 주세요."
                     )
                     revived = queue_turn(meeting, next_index, prompt)
                 else:
@@ -1322,7 +1322,7 @@ def chat_extend(body: ExtendIn, email: str = Depends(require_session)):
 
 @app.post("/api/chat/end", dependencies=[Depends(rate_limit)])
 def chat_end(body: EndIn, email: str = Depends(require_session)):
-    """대표님 종료 버튼."""
+    """오빠 종료 버튼."""
     with store.lock:
         meeting = store.state["meetings"].get(body.meeting_id)
         if meeting is None:
@@ -1435,7 +1435,7 @@ def check_agent_message_rate(source: str) -> None:
 def chat_agent_message(body: AgentMessageIn):
     """비서 주도 발언. pending이 없어도 먼저 말을 걸 수 있다.
 
-    대표님이 방에서 "대화에 참여해"라고 초대하셨을 때 참여 인사를 남기는 용도.
+    오빠이 방에서 "대화에 참여해"라고 초대하셨을 때 참여 인사를 남기는 용도.
     진행 중 회의가 있고 발언자가 참가자면 회의 발언으로 연결해 발언 수를
     올리고, 없으면 단독 발언으로 기록한다. 피드에는 기존 reply 말풍선과
     같은 형태로 표시된다.
