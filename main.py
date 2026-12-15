@@ -40,8 +40,8 @@ from pydantic import BaseModel, Field, model_validator
 
 AGENTS = ("muse", "pickle", "rok", "click", "butjjang", "bird", "gemini", "claude", "gpt")
 NAMES = {"web": "오빠", "muse": "송이", "pickle": "크리", "rok": "인팅",
-         "click": "클릭", "butjjang": "붓짱", "bird": "버드", "gemini": "제미나이",
-         "claude": "클로드", "gpt": "챗지피티"}
+         "click": "양이", "butjjang": "꼬맹이", "bird": "랑이", "gemini": "小也",
+         "claude": "小豆", "gpt": "灵光"}
 MAX_TURNS = 30
 DEFAULT_TURNS = {"free": 12, "round": 8}
 MAX_ITEMS = 1000
