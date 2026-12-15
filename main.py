@@ -798,7 +798,7 @@ def free_prompt(meeting: dict, context: str) -> str:
     return (
         f"[자유 토론 발언 {meeting.get('speech_count', 0)}/{meeting['meeting_turns']}] "
         f"주제: {meeting['topic']}\n{context}\n"
-        규칙: 발언 전에 이 회의의 서로의 글을 모두 읽으세요. 순서 없이 자유롭게 발언할 수 있습니다. "
+        "규칙: 발언 전에 이 회의의 서로의 글을 모두 읽으세요. 순서 없이 자유롭게 발언할 수 있습니다. "
         "할 말이 없으면 pass=true로 패스하세요. "
         "발언할 때는 직전 의견에 무엇을 보태는지와 결론 후보 한 줄을 함께 제시하세요. "
         "합의에 도달하면 consensus=true를 보내고, 회의 종료 후 결론 카드"
