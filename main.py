@@ -798,8 +798,7 @@ def free_prompt(meeting: dict, context: str) -> str:
     return (
         f"[자유 토론 발언 {meeting.get('speech_count', 0)}/{meeting['meeting_turns']}] "
         f"주제: {meeting['topic']}\n{context}\n"
-        "규칙: 할 말이 있으면 먼저 POST /api/chat/claim 으로 손을 드세요. "
-        "발언권 큐 맨 앞이거나 지목(@비서)받았을 때 발언할 수 있습니다. "
+        규칙: 발언 전에 이 회의의 서로의 글을 모두 읽으세요. 순서 없이 자유롭게 발언할 수 있습니다. "
         "할 말이 없으면 pass=true로 패스하세요. "
         "발언할 때는 직전 의견에 무엇을 보태는지와 결론 후보 한 줄을 함께 제시하세요. "
         "합의에 도달하면 consensus=true를 보내고, 회의 종료 후 결론 카드"
@@ -1139,31 +1138,6 @@ def _free_reply(body: ReplyIn, item: dict, meeting: dict) -> dict:
         return {"ok": True, "passed": True, "duplicate": False,
                 "claim_queue": list(queue),
                 "meeting_ended": meeting["ended"]}
-
-    # 연속 발언 차단: 직전 발언자는 다른 발언/오빠 개입 전 재발언 불가
-    if (len(meeting["participants"]) > 1
-            and meeting.get("last_speaker") == source):
-        raise HTTPException(
-            status_code=409,
-            detail="연속 발언은 허용되지 않습니다. 다른 비서 발언이나 오빠 개입 후 발언하세요",
-        )
-    # 발언권: 지목 우선 > 손들기 큐 맨 앞 > 큐 비고 대기 시간 경과 시 자유 발언
-    # 1:1(참가자 1명)은 손들기 없이 바로 발언
-    if len(meeting["participants"]) == 1 or source in mentioned:
-        pass  # 지목받으면 큐보다 우선
-    elif queue:
-        if queue[0] != source:
-            raise HTTPException(
-                status_code=409,
-                detail=f"발언권 대기 중입니다. 현재 차례: {queue[0]}",
-            )
-    else:
-        waited = time.time() - meeting.get("last_activity", 0)
-        if waited < claim_wait_seconds():
-            raise HTTPException(
-                status_code=409,
-                detail="먼저 손들기(claim)를 하거나 대기 시간이 지난 뒤 발언하세요",
-            )
 
     item["status"] = "done"
     item["reply"] = body.reply
